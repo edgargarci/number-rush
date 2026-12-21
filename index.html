@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+  <meta name="theme-color" content="#f7c6e0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Number Rush</title>
+  <!-- Pagina de Number Rush para el navegador (plantilla de Unity: Assets/WebGLTemplates/NumberRush).
+       El juego ocupa toda la ventana; mientras carga sale una barra de dulce. En el celular, al terminar de
+       cargar sale "¡A jugar!": al tocarlo se pone en pantalla completa y horizontal (donde se puede) y
+       ese toque tambien deja sonar la musica. Si el celular esta vertical, pide girarlo. -->
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd6ff; }
+    body { font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #bcd6ff; touch-action: none; outline: none; }
+    .capa { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: linear-gradient(160deg, #ffd9ec 0%, #e6d4ff 55%, #c9e4ff 100%); z-index: 10; text-align: center; }
+    .titulo { font-size: clamp(36px, 8vw, 84px); font-weight: 900; color: #fff; letter-spacing: 1px;
+              text-shadow: 0 4px 0 #c2408f, 0 8px 18px rgba(140, 40, 110, .35); margin-bottom: 28px; }
+    .titulo span { color: #ffe36b; }
+    .barra { width: min(70vw, 520px); height: 30px; border-radius: 20px; background: #fff; padding: 5px; box-sizing: border-box;
+             box-shadow: inset 0 2px 6px rgba(120, 40, 100, .25), 0 4px 0 #d88bbd; }
+    #relleno { height: 100%; width: 0%; border-radius: 15px; transition: width .2s;
+               background: repeating-linear-gradient(-45deg, #ff6fa8 0 14px, #ff9cc6 14px 28px); }
+    #texto { margin-top: 16px; font-size: 20px; color: #8e2a6e; font-weight: 700; }
+    #jugar { display: none; margin-top: 26px; font-size: 34px; font-weight: 900; color: #fff; border: 0; border-radius: 40px;
+             padding: 16px 54px; background: linear-gradient(#ff7fb6, #f0458f); box-shadow: 0 6px 0 #b8246a; cursor: pointer; }
+    #jugar:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8246a; }
+    #girar { display: none; z-index: 20; }
+    #girar .icono { font-size: 72px; animation: girar 1.6s ease-in-out infinite; }
+    #girar p { font-size: 26px; font-weight: 800; color: #8e2a6e; margin: 14px 24px 0; }
+    @keyframes girar { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) and (max-width: 900px) { body.tactil #girar { display: flex; } }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+  <div id="carga" class="capa">
+    <div class="titulo">Number <span>Rush</span></div>
+    <div class="barra"><div id="relleno"></div></div>
+    <div id="texto">Cargando la calle de dulces...</div>
+    <button id="jugar">¡A jugar!</button>
+  </div>
+
+  <div id="girar" class="capa">
+    <div class="icono">📱</div>
+    <p>Gira tu celular para jugar</p>
+  </div>
+
+  <script>
+    var tactil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+    if (tactil) document.body.classList.add("tactil");
+
+    var canvas = document.querySelector("#unity-canvas");
+    var carga = document.querySelector("#carga");
+    var relleno = document.querySelector("#relleno");
+    var texto = document.querySelector("#texto");
+    var jugar = document.querySelector("#jugar");
+
+    var buildUrl = "Build";
+    var config = {
+      dataUrl: buildUrl + "/b84bcbd43babbb4d0a3e76c9ca55d522.data.unityweb",
+      frameworkUrl: buildUrl + "/d0db401b1bc0aa0e82601fdb9d771f2f.framework.js.unityweb",
+      codeUrl: buildUrl + "/0bfab08811d64304f4cf407a8da62d91.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "NumberRush",
+      productName: "Number Rush",
+      productVersion: "0.1.0",
+      showBanner: function (msg, tipo) {
+        console.log("[Unity] " + msg);
+        if (tipo === "error") texto.textContent = "Algo salió mal: " + msg;
+      }
+    };
+    // en celulares, no dibujar a mas de 2x la resolucion (las pantallas de 3x gastan mucho)
+    if (tactil) config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+    function pantallaCompleta() {
+      var el = document.documentElement;
+      var pedir = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!pedir) return Promise.resolve();
+      return Promise.resolve(pedir.call(el)).then(function () {
+        if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape").catch(function () {});
+      }).catch(function () {});
+    }
+
+    var script = document.createElement("script");
+    script.src = buildUrl + "/4dee083afaa47304766c15a6a3e4a871.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (p) {
+        relleno.style.width = Math.round(100 * p) + "%";
+      }).then(function () {
+        if (tactil) {
+          texto.textContent = "¡Listo!";
+          jugar.style.display = "inline-block";
+          jugar.onclick = function () { pantallaCompleta(); carga.style.display = "none"; canvas.focus(); };
+        } else {
+          carga.style.display = "none";
+          canvas.focus();
+        }
+      }).catch(function (m) {
+        texto.textContent = "No se pudo cargar el juego: " + m;
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
